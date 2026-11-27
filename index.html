@@ -2360,3 +2360,45 @@ renderLiveStaff=function(){
 const ktMoveOriginalAdminRender=adminRenderGuests;
 adminRenderGuests=function(){ktMoveOriginalAdminRender();if(!ktAdminRole)return;document.querySelectorAll('#adminGuestRows .admin-row').forEach(row=>{const edit=row.querySelector('button[data-id]');if(!edit)return;const b=document.createElement('button');b.type='button';b.textContent='↔ Pindah Meja';b.style.marginLeft='5px';b.onclick=()=>ktMoveOpen(edit.dataset.id,row);row.append(b);});};
 </script>
+
+<script>
+// Read-only live occupancy monitor. Never writes guest or layout data.
+let ktOccTimer=null,ktOccBusy=false,ktOccEvent='',ktOccLayout=[],ktOccTarget='';
+const ktOccKey=v=>String(v??'').trim().toLowerCase();
+function ktOccAllowed(){return !!staffToken&&(ktAdminRole||ktStaffEventReady)&&ktIsUUID(ktSelectedEventId)&&!document.body.classList.contains('kt-screen-guest');}
+function ktOccStop(){clearInterval(ktOccTimer);ktOccTimer=null;ktOccEvent='';}
+const ktOccOldClose=ktStaffMapClose;
+ktStaffMapClose=function(){ktOccStop();ktOccOldClose();};
+document.getElementById('ktStaffMapClose').onclick=ktStaffMapClose;
+async function ktOccRefresh(){
+ if(ktOccBusy)return;
+ if(!ktOccAllowed()||ktSelectedEventId!==ktOccEvent||document.getElementById('ktStaffMapOverlay').hidden){ktStaffMapClose();return;}
+ const eventId=ktOccEvent, request=ktStaffMapRequest;ktOccBusy=true;
+ const status=document.getElementById('ktStaffMapStatus');
+ try{
+  const guests=[];let offset=0;
+  while(true){const page=await sbStaff('wedding_guests?select=id,table_number,arrived_pax,deleted_at&order=id.asc&limit=500&offset='+offset);guests.push(...page);if(page.length<500)break;offset+=page.length;}
+  let caps=null;try{caps=await sbStaff('kt_table_capacity?select=table_number,base_capacity,extra_chairs&event_id=eq.'+encodeURIComponent(eventId)+'&limit=1000');}catch(e){}
+  if(request!==ktStaffMapRequest||eventId!==ktOccEvent||!ktOccAllowed()||eventId!==ktSelectedEventId)return;
+  const totals=new Map();for(const g of guests){if(g.deleted_at!=null)continue;const k=ktOccKey(g.table_number);totals.set(k,(totals.get(k)||0)+(Number(g.arrived_pax)||0));}
+  const svg=document.getElementById('ktStaffMapSvg');
+  draw(svg,ktOccLayout,ktOccTarget,false);
+  if(ktOccTarget)paintRoutes(svg,ktOccLayout,publishedPath,ktOccTarget,false);
+  ktOccLayout.forEach((o,i)=>{if(o.kind!=='table')return;const group=svg.querySelector('g[data-i="'+i+'"]');if(!group)return;
+   const labels=group.querySelectorAll(':scope > text');const label=labels[1];if(!label)return;
+   const k=ktOccKey(o.id),n=totals.get(k)||0,c=caps?.find(r=>ktOccKey(r.table_number)===k),max=c?Number(c.base_capacity)+Number(c.extra_chairs||0):Number(o.capacity)||0;
+   label.textContent=n+'/'+max;label.setAttribute('font-weight','bold');label.setAttribute('fill',n>max?'#b42318':n===max&&max>0?'#167044':n>0?'#966000':'#666');
+  });
+  status.textContent='Hadir / kapasitas • '+new Date().toLocaleTimeString('id-ID')+(caps===null?' • Kursi tambahan tidak dapat dibaca; kapasitas denah digunakan.':' • Update otomatis setiap 5 detik');
+ }catch(e){if(request===ktStaffMapRequest)status.textContent='Data belum diperbarui: '+e.message;}finally{ktOccBusy=false;}
+}
+async function ktOccOpen(id){
+ if(!ktOccAllowed()){alert('Pilih wedding dan login terlebih dahulu.');return;}
+ ktOccStop();const eventId=ktRequireEvent();
+ if(id!=null){await ktOccOriginalOpen(id);if(document.getElementById('ktStaffMapOverlay').hidden||eventId!==ktSelectedEventId)return;const g=staffGuests.find(x=>String(x.id)===String(id));if(!g||!published.some(o=>o.kind==='table'&&ktOccKey(o.id)===ktOccKey(g.table_number)))return;ktOccTarget=String(g.table_number);}
+ else{const request=++ktStaffMapRequest;const overlay=document.getElementById('ktStaffMapOverlay');overlay.hidden=false;document.getElementById('ktStaffMapHeading').textContent='Monitoring Kehadiran per Meja';document.getElementById('ktStaffMapStatus').textContent='Memuat denah...';document.getElementById('ktStaffMapSvg').replaceChildren();ktStaffMapResetView();try{if(!await ktLoadPublishedLayout(true))throw Error('Denah belum dipublish');if(request!==ktStaffMapRequest||eventId!==ktSelectedEventId)return;ktOccTarget='';}catch(e){document.getElementById('ktStaffMapStatus').textContent=e.message;return;}}
+ ktOccLayout=structuredClone(published);ktOccEvent=eventId;await ktOccRefresh();if(ktOccEvent===eventId)ktOccTimer=setInterval(ktOccRefresh,5000);
+}
+const ktOccOriginalOpen=ktStaffMapOpen;ktStaffMapOpen=ktOccOpen;
+for(const host of [document.querySelector('#staff .metrics'),document.getElementById('adminDashboardStatus')]){if(!host)continue;const b=document.createElement('button');b.type='button';b.textContent='Monitoring Kehadiran Meja';b.onclick=()=>ktOccOpen();host.insertAdjacentElement('afterend',b);}
+</script>
