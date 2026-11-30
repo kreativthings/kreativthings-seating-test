@@ -2179,7 +2179,7 @@ body.kt-root-admin-entry:not(.kt-authenticated) #staffLogin .kt-root-staff-note{
 #ktStaffMapDialog{background:#fffdf9;border-radius:14px;width:min(100%,1000px);max-height:96dvh;overflow:auto;padding:14px;box-shadow:0 16px 55px #0004}
 #ktStaffMapDialog .kt-map-buttons{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
 #ktStaffMapDialog .kt-map-viewport{border:1px solid #d8cbbb;border-radius:9px;overflow:hidden;background:#fcfaf7}
-#ktStaffMapSvg{width:100%;height:auto;display:block;aspect-ratio:4/3;touch-action:pan-x pan-y}
+#ktStaffMapSvg{width:100%;height:auto;display:block;aspect-ratio:4/3;touch-action:none;user-select:none;cursor:grab}
 #ktStaffMapStatus{font-size:13px;color:#765e49;margin:7px 0}
 </style>
 <div id="ktStaffMapOverlay" hidden>
@@ -2311,10 +2311,10 @@ async function ktMoveOpen(id,host){
    const t=tables.find(x=>x.id===select.value);if(!t){details.textContent='Tidak ada meja yang cocok dengan pencarian.';return;}
    const row=ktMoveCapacityRows.find(x=>x.table_number===t.id);
    const allocated=staffGuests.filter(x=>String(x.table_number||'').trim()===t.id).reduce((a,x)=>a+(Number(x.pax)||0),0);
-   const base=row?Number(row.base_capacity):t.capacity;
+   const base=t.capacity;
    const capacity=base+(Number(row?.extra_chairs)||0)+(Number(extra.value)||0);
    const after=allocated+(Number(g.pax)||0);
-   details.textContent='Alokasi setelah pindah: '+after+' pax • Kapasitas denah: '+t.capacity+' • Kapasitas tercatat: '+capacity+' • Sisa: '+(capacity-after)+' kursi'+(after>capacity?' ⚠ Melebihi kapasitas!':'');
+   details.textContent='Alokasi setelah pindah: '+after+' pax • Kapasitas denah: '+t.capacity+' • Kapasitas termasuk tambahan: '+capacity+' • Sisa: '+(capacity-after)+' kursi'+(after>capacity?' ⚠ Melebihi kapasitas!':'');
   };
   select.onchange=update;extra.oninput=update;update();
   const history=document.createElement('details');history.style.marginTop='12px';const sum=document.createElement('summary');sum.textContent='Riwayat perpindahan tamu';history.append(sum);
@@ -2377,7 +2377,7 @@ async function ktOccRefresh(){
  const status=document.getElementById('ktStaffMapStatus');
  try{
   const guests=[];let offset=0;
-  while(true){const page=await sbStaff('wedding_guests?select=id,table_number,arrived_pax,deleted_at&order=id.asc&limit=500&offset='+offset);guests.push(...page);if(page.length<500)break;offset+=page.length;}
+  while(true){const page=await sbStaff('wedding_guests?select=id,table_number,arrived_pax,deleted_at&event_id=eq.'+encodeURIComponent(eventId)+'&order=id.asc&limit=500&offset='+offset);guests.push(...page);if(page.length<500)break;offset+=page.length;}
   let caps=null;try{caps=await sbStaff('kt_table_capacity?select=table_number,base_capacity,extra_chairs&event_id=eq.'+encodeURIComponent(eventId)+'&limit=1000');}catch(e){}
   if(request!==ktStaffMapRequest||eventId!==ktOccEvent||!ktOccAllowed()||eventId!==ktSelectedEventId)return;
   const totals=new Map();for(const g of guests){if(g.deleted_at!=null)continue;const k=ktOccKey(g.table_number);totals.set(k,(totals.get(k)||0)+(Number(g.arrived_pax)||0));}
@@ -2386,7 +2386,7 @@ async function ktOccRefresh(){
   if(ktOccTarget)paintRoutes(svg,ktOccLayout,publishedPath,ktOccTarget,false);
   ktOccLayout.forEach((o,i)=>{if(o.kind!=='table')return;const group=svg.querySelector('g[data-i="'+i+'"]');if(!group)return;
    const labels=group.querySelectorAll(':scope > text');const label=labels[1];if(!label)return;
-   const k=ktOccKey(o.id),n=totals.get(k)||0,c=caps?.find(r=>ktOccKey(r.table_number)===k),max=c?Number(c.base_capacity)+Number(c.extra_chairs||0):Number(o.capacity)||0;
+   const k=ktOccKey(o.id),n=totals.get(k)||0,c=caps?.find(r=>ktOccKey(r.table_number)===k),max=(Number(o.capacity)||0)+(Number(c?.extra_chairs)||0);
    label.textContent=n+'/'+max;label.setAttribute('font-weight','bold');label.setAttribute('fill',n>max?'#b42318':n===max&&max>0?'#167044':n>0?'#966000':'#666');
   });
   status.textContent='Hadir / kapasitas • '+new Date().toLocaleTimeString('id-ID')+(caps===null?' • Kursi tambahan tidak dapat dibaca; kapasitas denah digunakan.':' • Update otomatis setiap 5 detik');
@@ -2401,4 +2401,15 @@ async function ktOccOpen(id){
 }
 const ktOccOriginalOpen=ktStaffMapOpen;ktStaffMapOpen=ktOccOpen;
 for(const host of [document.querySelector('#staff .metrics'),document.getElementById('adminDashboardStatus')]){if(!host)continue;const b=document.createElement('button');b.type='button';b.textContent='Monitoring Kehadiran Meja';b.onclick=()=>ktOccOpen();host.insertAdjacentElement('afterend',b);}
+</script>
+
+<script>
+(()=>{
+ const svg=document.getElementById('ktStaffMapSvg'), pointers=new Map();
+ let prev=null;
+ function measure(){const a=[...pointers.values()];if(!a.length)return null;return a.length===1?{x:a[0].x,y:a[0].y,d:0}:{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};}
+ svg.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);prev=measure();});
+ svg.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;e.preventDefault();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const cur=measure(),v=svg.viewBox.baseVal,r=svg.getBoundingClientRect();if(!prev||!r.width||!r.height)return;const w=Math.max(180,Math.min(1000,v.width*(prev.d&&cur.d?prev.d/cur.d:1))),h=w*.75;const x=v.x+(prev.x-r.left)*v.width/r.width-(cur.x-r.left)*w/r.width,y=v.y+(prev.y-r.top)*v.height/r.height-(cur.y-r.top)*h/r.height;svg.setAttribute('viewBox',[Math.max(0,Math.min(1000-w,x)),Math.max(0,Math.min(750-h,y)),w,h].join(' '));prev=cur;});
+ for(const n of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(n,e=>{pointers.delete(e.pointerId);prev=measure();});
+})();
 </script>
