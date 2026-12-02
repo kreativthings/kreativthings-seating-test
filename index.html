@@ -143,10 +143,11 @@ data.forEach((o,i)=>{let g=node('g',{'data-i':i,class:interactive?'item'+(select
    // Keep both labels centered as one group, independent of the object's dimensions and rotation.
    const labelGap=Math.max(3,Math.min(9,numberSize*.20));
    const labelTotal=numberSize+labelGap+capacitySize;
-   const numberY=y-labelTotal/2+numberSize*.82;
+   const hideGuestCapacity=svg.id==='viewmap'&&ktPublicEventId().toLowerCase()==='b0a37390-5e5f-4101-a185-20b260e39d9c';
+   const numberY=hideGuestCapacity?y+numberSize*.35:y-labelTotal/2+numberSize*.82;
    const capacityY=numberY+labelGap+capacitySize;
    g.append(node('text',{x,y:numberY,'font-size':numberSize,'text-anchor':'middle','font-weight':'bold',fill:'#403529'},o.id));
-   g.append(node('text',{x,y:capacityY,'font-size':capacitySize,'text-anchor':'middle',fill:'#6f665a'},String(o.capacity||0)));
+   if(!hideGuestCapacity)g.append(node('text',{x,y:capacityY,'font-size':capacitySize,'text-anchor':'middle',fill:'#6f665a'},String(o.capacity||0)));
  }
  if(interactive&&ktSelectedTables.has(i)){g.append(node('circle',{cx:x,cy:y,r:32,fill:'none',stroke:'#1a8b79','stroke-width':4,'stroke-dasharray':'7 5','pointer-events':'none'}));}svg.append(g);if(interactive){g.addEventListener('pointerdown',e=>{if(ktMultiSelectMode){e.preventDefault();e.stopPropagation();if(o.kind==='table'){if(ktSelectedTables.has(i))ktSelectedTables.delete(i);else ktSelectedTables.add(i);ktUpdateMultiSelectStatus();draw(svg,objects,'',true);}return;}selected=i;const p=coord(e);drag={i,px:p.x,py:p.y,x:o.x,y:o.y,moved:false};svg.setPointerCapture(e.pointerId);showProps();draw(svg,objects,'',true)})}})}
 // Admin-only viewport controls; these do not modify objects or route coordinates.
@@ -706,7 +707,7 @@ showGuestTable=async function(i){
  const sec=sectionRoute(t),up=String(sec||'').startsWith('F');
  const legacy=eventId===KT_LEGACY_EVENT_ID||published.some(o=>o.ktVenueTemplate==='shanti');
  const directions=legacy?(sec==='F3'?'Dari Entrance menuju Tangga 2. Setelah naik, jalan lurus dahulu, lalu belok kiri menuju meja.':up?'Dari Entrance menuju Tangga 1, naik lurus lalu menuju meja.':'Dari Entrance ikuti koridor lantai bawah menuju meja.'):'Ikuti petunjuk arah menuju nomor meja Anda.';
- out.innerHTML=`<div class="guest-seat"><small>SELAMAT DATANG, ${esc(g.guest_name)}</small><div style="margin-top:15px;color:#99816a;font-size:12px;letter-spacing:.15em">NOMOR MEJA ANDA</div><h2>${esc(table)}</h2><p>${esc(directions)}</p><button id="ktStaffGuestRoute" class="guest-route-button">Tampilkan Rute pada Denah</button></div>`;
+ out.innerHTML=`<div class="guest-seat"><small>SELAMAT DATANG, ${esc(g.guest_name)}</small><div style="margin-top:15px;color:#99816a;font-size:12px;letter-spacing:.15em">NOMOR MEJA ANDA</div><h2>${esc(table)}</h2>${eventId.toLowerCase()==='b0a37390-5e5f-4101-a185-20b260e39d9c'?'':`<p>${esc(directions)}</p>`}<button id="ktStaffGuestRoute" class="guest-route-button">Tampilkan Rute pada Denah</button></div>`;
  document.getElementById('ktStaffGuestRoute').onclick=()=>showGuestRoute(table);
 };
 function openStaffGuestPreview(){
@@ -803,7 +804,7 @@ async function showPublicTable(i){
  const sec=sectionRoute(t),up=String(sec||'').startsWith('F');
  const legacy=eventId===KT_LEGACY_EVENT_ID||published.some(o=>o.ktVenueTemplate==='shanti');
  const directions=legacy?(sec==='F3'?'Dari Entrance menuju Tangga 2. Setelah naik, jalan lurus dahulu, lalu belok kiri menuju meja.':up?'Dari Entrance menuju Tangga 1, naik lurus lalu menuju meja.':'Dari Entrance ikuti koridor lantai bawah menuju meja.'):'Ikuti petunjuk arah menuju nomor meja Anda.';
- out.innerHTML=`<div class="guest-seat"><small>SELAMAT DATANG, ${esc(g.guest_name)}</small><div style="margin-top:15px;color:#99816a;font-size:12px;letter-spacing:.15em">NOMOR MEJA ANDA</div><h2>${esc(table)}</h2><p>${esc(directions)}</p><button id="showPublicRoute" class="guest-route-button">Tampilkan Rute pada Denah</button></div>`;
+ out.innerHTML=`<div class="guest-seat"><small>SELAMAT DATANG, ${esc(g.guest_name)}</small><div style="margin-top:15px;color:#99816a;font-size:12px;letter-spacing:.15em">NOMOR MEJA ANDA</div><h2>${esc(table)}</h2>${eventId.toLowerCase()==='b0a37390-5e5f-4101-a185-20b260e39d9c'?'':`<p>${esc(directions)}</p>`}<button id="showPublicRoute" class="guest-route-button">Tampilkan Rute pada Denah</button></div>`;
  document.getElementById('showPublicRoute').onclick=()=>showGuestRoute(table);
 }
 </script>
