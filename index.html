@@ -459,9 +459,10 @@ function paintRoutes(svg,data,path,tableNo,admin){
    });
  }
 let pathStr=coords.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(' ');
- g.append(node('path',{d:pathStr,stroke:'#ffffff','stroke-width':11,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
- g.append(node('path',{d:pathStr,stroke:'#218769','stroke-width':5,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
- for(let i=1;i<coords.length;i++){let a=coords[i-1],b=coords[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<24)continue;let x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,angle=Math.atan2(dy,dx)*180/Math.PI;g.append(node('path',{d:'M -8 -5 L 0 0 L -8 5',stroke:'#218769','stroke-width':3,fill:'none',transform:`translate(${x} ${y}) rotate(${angle})`}))}
+ const boldGuestRoute=svg.id==='viewmap'&&ktPublicEventId().toLowerCase()==='b0a37390-5e5f-4101-a185-20b260e39d9c';
+ g.append(node('path',{d:pathStr,stroke:'#ffffff','stroke-width':boldGuestRoute?16:11,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
+ g.append(node('path',{d:pathStr,stroke:'#218769','stroke-width':boldGuestRoute?10:5,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
+ for(let i=1;i<coords.length;i++){let a=coords[i-1],b=coords[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<24)continue;let x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,angle=Math.atan2(dy,dx)*180/Math.PI;g.append(node('path',{d:boldGuestRoute?'M -13 -9 L 0 0 L -13 9':'M -8 -5 L 0 0 L -8 5',stroke:'#218769','stroke-width':boldGuestRoute?4:3,fill:'none',transform:`translate(${x} ${y}) rotate(${angle})`}))}
  g.append(node('circle',{cx:coords[0][0],cy:coords[0][1],r:9,fill:'#218769',stroke:'#fff','stroke-width':3}));
  g.append(node('circle',{cx:t.x*10,cy:t.y*7.5,r:30,stroke:'#c79c48','stroke-width':5,fill:'none'}));
  g.append(node('text',{x:20,y:30,'font-size':15,fill:'#755d3c'},'Preview jalur • periksa posisi'));
